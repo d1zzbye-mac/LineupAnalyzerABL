@@ -2,9 +2,9 @@ import csv
 from prettytable import PrettyTable
 
 
-def PrintLineups(
-        lineups: dict[tuple[int, ...]: list[int]],
-        players: dict[int: set[str, str]],
+def print_lineups(
+        lineups: dict[tuple[int, ...], list[int]],
+        players: dict[int, set[str]],
         sort_by):
     if sort_by is None:
         sort_by = 'eff'
@@ -22,18 +22,18 @@ def PrintLineups(
     print(table)
 
 
-def SortByMinutes(elem: list[str, int]):
+def sort_by_minutes(elem: list):
     return elem[-1]
 
 
-def SortByPlusMinus(elem: list[str, int]):
+def sort_by_plus_minus(elem: list):
     return elem[-2]
 
 
-def WriteToCSV(
+def write_to_csv(
         filename: str,
-        lineups: dict[tuple[int, ...]: list[int]],
-        players: dict[int: set[str, str]],
+        lineups: dict[tuple[int, ...], list[int]],
+        players: dict[int, set[str]],
         sort_by):
     if sort_by is None:
         sort_by = 'eff'
@@ -50,8 +50,8 @@ def WriteToCSV(
             row.append(round(lineups[lineup][1] / 60, 1))
             rows.append(row)
         if sort_by == 'eff':
-            rows.sort(key=SortByPlusMinus, reverse=True)
+            rows.sort(key=sort_by_plus_minus, reverse=True)
         else:
-            rows.sort(key=SortByMinutes, reverse=True)
+            rows.sort(key=sort_by_minutes, reverse=True)
         writer.writerows(rows)
     print(f"Информация записана в {filename}.")

@@ -1,74 +1,96 @@
-<a id="readme-top"></a>
+# ABL Lineup Analyzer
 
-## About The Project
-<div align="center">
-  <a href="https://github.com/d1zzbye-mac/repo_name"></a>
+Анализатор строит отчёты по завершённым матчам команд ABL на основе протоколов MTGame. Можно посмотреть статистику игроков в браузере, сравнить игровые пятёрки в терминале или выгрузить результаты в CSV.
 
-<h3 align="center">ABL Lineup Analyzer</h3>
-  This app allows you to get all 5-man lineups that played for your ABL teams and also will help you find the most efficient lineups sorted by plus-minus or the amount of minutes played.
-</div>
-<br />
+## Установка и настройка
 
-<summary>Table of Contents</summary>
-<ol>
-  <li><a href="#prerequisites">Prerequisites</a></li>
-  <li><a href="#installation">Installation</a></li>
-</ol>
+Для macOS и Linux нужен Python 3.9 или новее. Выполните в корне проекта:
 
-## Getting Started
-To start, clone the project and open it with terminal
-```bash
-git clone https://github.com/d1zzbye-mac/LineupAnalyzerABL.git
-cd LineupAnalyzerABL
-```
-Create `.env` file using an example
-```bash
-cp .env.example .env
-```
-Fill in the values in `.env`. You can find ABL team id using URL.
-### Prerequisites
-
-Create virtual enviroment using venv
 ```bash
 python3 -m venv .venv
-```
-Activate it and install required libraries
-```bash
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+cp -n .env.example cmd/.env
 ```
-All done! Now you are ready to launch the application.
 
-### Launch
-To launch the application, simply go to the project root and run following commands
-```
-source .venv/bin/activate
-python3 main.py
-```
-There are few flags that can help you with this application:
-1. **-h** – Print help message
-2. **-s**, **--seasons** – Amount of seasons used to calculate the lineups (default – 2)
-3. **-p**, **--player** – Returns lineups containing player specified after this flag
-4. **--sort** – Allows to sort results by plus-minus (**eff**, default) or minutes played (**min**) 
-5. **--csv** – Saves the result in csv file (the amount of csv flags calls must be equal to amount of team ID's in .env)
+В `cmd/.env` укажите команды и глубину истории. При повторной установке команда `cp -n` сохраняет существующие настройки.
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+| Переменная | Значение |
+|---|---|
+| `ABL_TEAMS_ID` | ID команд через запятую в порядке вывода. ID берётся из адреса страницы команды ABL. |
+| `SEASON_COUNT` | Количество последних сезонов для каждой команды. По умолчанию 2. |
 
+## Отчёты
 
-## Usage examples
-Returns lineups for the last 3 years sorted by plus-minus
+Команды ниже запускаются из корня проекта с активированным виртуальным окружением.
+
+### Интерактивная страница
+
 ```bash
-python3 main.py -s 3
+python -m cmd.web
 ```
 
-Returns lineups for the last 2 years sorted by minutes played
+Команда создаёт в корне проекта файл `abl-stats.html` и открывает его в браузере. На странице можно выбрать состав и одну из трёх таблиц статистики игроков. Нажатие на заголовок сортирует столбец, повторное нажатие меняет направление. Готовый HTML работает автономно. Чтобы включить новые матчи, соберите страницу повторно.
+
+Для сохранения под другим именем без открытия браузера:
+
 ```bash
-python3 main.py --sort min
+python -m cmd.web --output splash.html --no-open
 ```
 
-Returns 2 csv-files for the last 2 years sorted by plus-minus (1 file for each team specified in `.env`)
+### Статистика игроков
+
 ```bash
-python3 main.py --sort eff --csv team1.csv --csv team2.csv
+python -m cmd.stats_fetcher
+python -m cmd.stats_fetcher -s 1
 ```
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+| Таблица | Содержание |
+|---|---|
+| Основная | Игры, выходы в старте, средние минуты, очки, подборы, передачи, перехваты, блоки и потери. |
+| Бросковая | Попадания и попытки за игру, проценты реализации, eFG%, TS%, частота штрафных и трёхочковых. |
+| Продвинутая | Доли подборов и передач, использование владений, индивидуальные ORtg и DRtg, их разность и оценка позиции по шкале от 1 до 5. |
+
+Бросковые проценты за выбранный период рассчитываются по суммарным попаданиям и попыткам. При отсутствии попыток в таблице отображается прочерк. Для оценки позиции используются командные события за время игрока на площадке и заявленная позиция, если она известна.
+
+### Статистика пятёрок
+
+```bash
+python -m cmd.lineup_analyzer
+python -m cmd.lineup_analyzer -s 1 --sort min
+python -m cmd.lineup_analyzer -p 66172 -p 100279
+```
+
+Для каждой пятёрки выводятся игроки, суммарный плюс-минус и минуты. По умолчанию пятёрки отсортированы по плюс-минусу (`--sort eff`). Параметр `--sort min` включает сортировку по времени. При нескольких `-p` в результат попадают пятёрки, в которых вместе играли все указанные игроки. Интервалы между заменами учитываются только при пяти игроках на площадке.
+
+### Экспорт в CSV
+
+Обе консольные команды принимают `-s` (`--seasons`) и `--csv`. Укажите по одному файлу на команду в порядке `ABL_TEAMS_ID`. Пример для двух составов:
+
+```bash
+python -m cmd.stats_fetcher --csv fam-players.csv --csv prodigy-players.csv
+python -m cmd.lineup_analyzer --sort min --csv fam-lineups.csv --csv prodigy-lineups.csv
+```
+
+В CSV игроков все показатели объединены в одну таблицу. Для каждой команды список параметров доступен через `-h`.
+
+## Кэш и обновление
+
+Все три команды используют `.abl-cache.sqlite3` в корне проекта. При первом запуске загружаются протоколы выбранных сезонов. При первом запуске на новой неделе, начиная с понедельника 00:00 по Москве, анализатор проверяет расписание и докачивает завершённые матчи, которых ещё нет в кэше. Если загрузка прервётся, следующий запуск использует уже сохранённые полные протоколы. При смене версии формул производные результаты пересчитываются из этих протоколов.
+
+## Структура проекта
+
+| Каталог | Назначение |
+|---|---|
+| `cmd/` | Точки входа для анализа пятёрок, статистики игроков и генерации HTML. Здесь же расположен локальный файл `.env`. |
+| `api/` | Запросы к MTGame, расписание, заявки, протоколы матчей и кэш SQLite. |
+| `calculations/` | Обработка замен и владений, расчёт показателей, оценка позиции и объединение результатов по сезонам. |
+| `output/` | Формирование таблиц и CSV, HTML-шаблон интерактивной страницы. |
+| `help/` | Чтение настроек и разбор параметров консольных команд. |
+| `tests/` | Проверки расчётов, обработки неполных пятёрок, имён игроков и недельного кэша. |
+
+## Запуск тестов
+
+```bash
+python -m unittest discover -s tests -v
+```

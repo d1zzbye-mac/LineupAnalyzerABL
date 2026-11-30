@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABL · Статистика игроков</title>
+<style>
+:root{font:16px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#241e20;background:#f7f5f2}
+*{box-sizing:border-box}body{margin:0}header{background:#500c20;color:#fff4e4;padding:22px max(5vw,20px);display:flex;align-items:center;gap:14px}
+header strong{font:italic 900 27px/1 Georgia,serif}header span{border-left:1px solid #a47780;padding-left:14px;font-size:14px}
+main{max-width:1600px;margin:auto;padding:clamp(24px,4vw,70px) max(4vw,16px)}h1{font-size:clamp(32px,5vw,62px);letter-spacing:-.055em;line-height:1.04;margin:0 0 28px}
+.controls{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+label{display:grid;gap:6px;color:#62565a;font-size:13px;font-weight:600}select,button{font:inherit;color:inherit;cursor:pointer}
+select{min-width:220px;background:white;border:1px solid #c5bdbd;border-radius:6px;padding:10px;font-size:16px;color:#271c20}
+.tabs{display:flex;gap:3px;padding:3px;background:#e9e4e0;border-radius:8px}.tabs button{border:0;background:transparent;padding:9px 14px;border-radius:5px;font-size:14px}
+.tabs [aria-pressed=true]{background:#61132a;color:white}button:focus-visible,select:focus-visible,.scroll:focus-visible{outline:3px solid #ce8223;outline-offset:2px}
+.panel{border:1px solid #dcd5cf;background:white;border-radius:10px;overflow:hidden}.summary{display:flex;align-items:baseline;gap:15px;flex-wrap:wrap;padding:20px 18px}.summary h2{margin:0;font-size:21px}.summary span{color:#73696c;font-size:14px}
+.scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;white-space:nowrap;border-bottom:1px solid #ebe7e4;padding:12px 10px}
+th{background:#f3efeb;font-size:12px;color:#5a5053;padding:0}th button{border:0;background:none;font-weight:650;padding:13px 10px;width:100%;text-align:inherit}th[aria-sort]{color:#711632}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;padding-left:18px}td:first-child{background:white;font-weight:600}tbody tr:hover td{background:#fcf5ee}
+tr:last-child td{border-bottom:0}#empty{padding:0 18px 16px}
+@media(max-width:600px){.tabs{width:100%}.tabs button{flex:1;padding:9px 4px}td:first-child{max-width:45vw;white-space:normal}}
+</style>
+<header><strong>ABL</strong><span>Баскетбольная статистика</span></header>
+<main><h1>Статистика игроков</h1>
+<div class="controls"><label>Состав<select id="team"></select></label>
+<div class="tabs" role="group" aria-label="Таблица"><button>Основная</button><button>Бросковая</button><button>Продвинутая</button></div></div>
+<section class="panel"><div class="summary"><h2 id="name"></h2><span id="counts"></span></div>
+<div class="scroll" tabindex="0" aria-label="Статистика игроков"><table aria-labelledby="name"><thead><tr></tr></thead><tbody></tbody></table></div>
+<p id="empty" hidden>За выбранный период нет статистики игроков.</p></section></main>
+<script type="application/json" id="data">__REPORT_JSON__</script>
+<script>
+const report = JSON.parse(document.querySelector('#data').textContent);
+const select = document.querySelector('#team');
+const tabs = Array.from(document.querySelectorAll('.tabs button'));
+const collator = new Intl.Collator('ru', {numeric:true});
+const sorts = report.columns.map(() => ({key:'MP', direction:-1}));
+let view = 0;
+report.teams.forEach((team,i) => select.add(new Option(team.name,i)));
+function compare(a,b,key,direction) {
+  const x = a[key], y = b[key];
+  if (x == null || y == null) return Number(x == null) - Number(y == null);
+  if (key === 'Player') return direction * collator.compare(x,y);
+  if (typeof x === 'string') {
+    const [xm,xa] = x.split('/').map(Number), [ym,ya] = y.split('/').map(Number);
+    return direction * (xm-ym || xa-ya);
+  }
+  return direction * (x-y);
+}
+function render() {
+  const team = report.teams[Number(select.value)], columns = report.columns[view];
+  const sort = sorts[view];
+  tabs.forEach((tab,i) => tab.setAttribute('aria-pressed',String(i===view)));
+  document.querySelector('#name').textContent = team.name;
+  document.querySelector('#counts').textContent = 'Игроков: '+team.rows.length+' · Матчей: '+team.games;
+  const head = document.querySelector('thead tr');
+  head.replaceChildren();
+  for (const key of columns) {
+    const th = document.createElement('th'), button = document.createElement('button');
+    const label = key === 'Player' ? 'Игрок' : key;
+    th.scope = 'col';
+    button.textContent = label;
+    button.title = 'Сортировать по '+label;
+    if (sort.key === key) {
+      th.setAttribute('aria-sort',sort.direction===1?'ascending':'descending');
+      button.textContent += sort.direction===1?' ↑':' ↓';
+    }
+    button.onclick = () => {
+      sort.direction = sort.key===key ? -sort.direction : (key==='Player'?1:-1);
+      sort.key = key;
+      render();
+      head.cells[columns.indexOf(key)].firstChild.focus();
+    };
+    th.append(button); head.append(th);
+  }
+  const body = document.querySelector('tbody');
+  body.replaceChildren();
+  for (const row of [...team.rows].sort((a,b) => compare(a,b,sort.key,sort.direction))) {
+    const tr = body.insertRow();
+    for (const key of columns) tr.insertCell().textContent = row[key] ?? '—';
+  }
+  document.querySelector('#empty').hidden = team.rows.length>0;
+}
+select.onchange = render;
+tabs.forEach((tab,i) => tab.onclick = () => { view=i; render(); });
+render();
+</script></html>
